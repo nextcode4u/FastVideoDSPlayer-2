@@ -207,7 +207,7 @@ static void ShowVideoMessage()
     sPlayerController->ShowMessage(modes, "");
 }
 
-static char sLoadCandidate[FV_MAX_PATH_LEN]; // buffer static de transit vers fv_initPlayer, voir commentaire ci-dessous
+static char sLoadCandidate[FV_MAX_PATH_LEN] ALIGN(32); // buffer static de transit vers fv_initPlayer, voir commentaire ci-dessous
 
 static bool loadAndStartVideo(const char* path)
 {
@@ -556,26 +556,28 @@ static void switchToRandomVideoAll()
     bool loadSuccess = false;
 
     if (sIndexCount > 0) {
-        // Pioche dans le bag en sautant la vidéo courante et l'historique
-        // récent, et RETENTE avec un autre candidat si le chargement échoue
-        // (fichier illisible, glitch I/O ponctuel) - sans ce retry, un seul
-        // échec de chargement faisait retomber sur prevPath juste en dessous,
-        // ce qui donnait l'impression que "next" relançait la même vidéo.
-        // Jamais plus d'un tour complet du bag pour rester borné si la
-        // bibliothèque est petite et très couverte par l'historique.
-        u32 attemptsLeft = sIndexCount;
-        while (attemptsLeft-- > 0 && !loadSuccess) {
-            if (sShuffleBagRemaining == 0)
+        // A short library can fit entirely in the history. Retry a full
+        // bag once without history, still excluding the current video.
+        for (int pass = 0; pass < 2 && !loadSuccess; ++pass) {
+            if (pass) {
+                if (sIndexCount <= 1 || !sHistoryCount) break;
+                sHistoryCount = sHistoryIdx = 0;
                 RebuildShuffleBag();
-            u32 idx = sShuffleBag[--sShuffleBagRemaining];
-            const char* candidate = sIndexBuf + sIndexOffset[idx];
-            if (strcasecmp(candidate, sCurPath) == 0) continue;
-            if (IsInHistory(candidate)) continue;
+            }
+            u32 attemptsLeft = sIndexCount;
+            while (attemptsLeft-- > 0 && !loadSuccess) {
+                if (sShuffleBagRemaining == 0)
+                    RebuildShuffleBag();
+                u32 idx = sShuffleBag[--sShuffleBagRemaining];
+                const char* candidate = sIndexBuf + sIndexOffset[idx];
+                if (strcasecmp(candidate, sCurPath) == 0) continue;
+                if (IsInHistory(candidate)) continue;
 
-            char selected[FV_MAX_PATH_LEN];
-            strncpy(selected, candidate, FV_MAX_PATH_LEN - 1);
-            selected[FV_MAX_PATH_LEN - 1] = '\0';
-            loadSuccess = loadAndStartVideo(selected);
+                char selected[FV_MAX_PATH_LEN];
+                strncpy(selected, candidate, FV_MAX_PATH_LEN - 1);
+                selected[FV_MAX_PATH_LEN - 1] = '\0';
+                loadSuccess = loadAndStartVideo(selected);
+            }
         }
     }
 

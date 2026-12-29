@@ -79,6 +79,7 @@ void PlayerController::Initialize()
     _dimWaitFrames =
         Preferences::values[Preferences::Dim] * _player->fvHeader->fpsNum / _player->fvHeader->fpsDen;
     _dimFadeFrames = DIM_FADE_SEC * _player->fvHeader->fpsNum / _player->fvHeader->fpsDen;
+    if (!_dimFadeFrames) _dimFadeFrames = 1;
     _invDimFadeFrames = 0x800000 / _dimFadeFrames;
 
     u32 totalSeconds = ((u64)_player->fvHeader->nrFrames * _player->fvHeader->fpsDen) / _player->fvHeader->fpsNum;

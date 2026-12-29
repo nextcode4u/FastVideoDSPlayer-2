@@ -4,7 +4,7 @@
 #include "fastVideo.h"
 
 /* Limits describe the current decoder and its fixed buffers, not a new format. */
-#define FV_MAX_VIDEO_BYTES (64u * 1024u - 4u)
+#define FV_MAX_VIDEO_BYTES (FV_MAX_VIDEO_FRAME_SIZE - 4u)
 #define FV_MAX_AUDIO_BLOCKS 64u
 static inline bool fv_validHeader(const fv_header_t *h, uint64_t fileSize)
 {
@@ -24,11 +24,18 @@ static inline bool fv_validRecord(uint32_t packed, uint64_t remaining)
         audio <= FV_MAX_AUDIO_BLOCKS &&
         (uint64_t)video + (uint64_t)audio * 2 * FV_AUDIO_FRAME_SIZE <= remaining;
 }
+static inline bool fv_validKeyAt(const fv_header_t *h, const fv_keyframe_t *key,
+                                 uint32_t index, uint64_t fileSize)
+{
+    return index < h->nrKeyFrames && (index ? key->frame > 0 : key->frame == 0) &&
+        key->frame < h->nrFrames &&
+        key->offset >= sizeof(*h) + (uint64_t)h->nrKeyFrames * sizeof(*key) &&
+        (uint64_t)key->offset + 4 <= fileSize;
+}
 static inline bool fv_validKey(const fv_header_t *h, const fv_keyframe_t *key,
                                 const fv_keyframe_t *previous, uint64_t fileSize)
 {
-    return key->frame < h->nrFrames &&
-        key->offset >= sizeof(*h) + (uint64_t)h->nrKeyFrames * sizeof(*key) &&
-        (uint64_t)key->offset + 4 <= fileSize &&
-        (previous ? key->frame > previous->frame && key->offset > previous->offset : key->frame == 0);
+    // This streaming check only distinguishes the first entry from later entries.
+    return fv_validKeyAt(h, key, previous ? 1 : 0, fileSize) &&
+        (!previous || (key->frame > previous->frame && key->offset > previous->offset));
 }

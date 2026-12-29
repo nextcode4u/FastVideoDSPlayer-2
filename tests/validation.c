@@ -18,6 +18,12 @@ int main(void)
     assert(!fv_validRecord(100 | (65u << 17), 1000000));
     assert(!fv_validRecord(101, 1000000));
     fv_keyframe_t a = {0, 44}, b = {100, 1000};
+    assert(fv_validKeyAt(&h, &a, 0, 100000));
+    assert(!fv_validKeyAt(&h, &a, 1, 100000));
+    assert(!fv_validKeyAt(&h, &b, 0, 100000));
+    assert(fv_validKeyAt(&h, &b, 1, 100000));
+    assert(!fv_validKeyAt(&h, &b, 2, 100000));
+    assert(!fv_validKeyAt(&h, &b, 1, 1003));
     assert(fv_validKey(&h, &a, 0, 100000));
     assert(fv_validKey(&h, &b, &a, 100000));
     assert(!fv_validKey(&h, &a, &b, 100000));
